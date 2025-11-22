@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Transcription Tool</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+    :root {
+    --primary: #4361ee;
+    --secondary: #3f37c9;
+    --success: #4cc9f0;
+    --success-dark: #2a9d8f; /* NEW: for save button */
+    --danger: #f72585;
+    --warning: #f8961e;
+    --info: #4895ef;
+    --light: #f8f9fa;
+    --dark: #212529;
+    --gray: #6c757d;
+    --border-radius: 8px;
+    --box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    --transition: all 0.3s ease;
+    }
+    
+    * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    }
+    
+    body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f0f2f5;
+    color: var(--dark);
+    line-height: 1.6;
+    padding: 20px;
+    }
+    
+    .container {
+    max-width: 800px;
+    margin: 0 auto;
+    background-color: white;
+    border-radius: var(--border-radius);
+    box-shadow: var(--box-shadow);
+    padding: 30px;
+    position: relative; /* For sticky elements */
+    }
+    
+    header {
+    text-align: center;
+    margin-bottom: 30px;
+    }
+    
+    h1 {
+    color: var(--primary);
+    font-size: 2.2rem;
+    margin-bottom: 10px;
+    }
+    
+    h2 {
+    color: var(--secondary);
+    font-size: 1.5rem;
+    margin: 25px 0 15px 0;
+    display: flex;
+    align-items: center;
+    }
+    
+    h2 i {
+    margin-right: 10px;
+    }
+    
+    .mic-access {
+    text-align: center;
+    padding: 30px;
+    background-color: #f8f9fa;
+    border-radius: var(--border-radius);
+    margin-bottom: 20px;
+    }
+    
+    .format-toggle {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin: 25px 0;
+    }
+ 
+    .model-toggle {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin: 25px 0;
+    }
+    
+    .format-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 20px;
+    border-radius: var(--border-radius);
+    border: 2px solid #e0e0e0;
+    background-color: white;
+    color: var(--gray);
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    min-width: 140px;
+    }
+    
+    .format-button i {
+    margin-right: 8px;
+    font-size: 1.2rem;
+    }
+    
+    .format-button.active {
+    background-color: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(67, 97, 238, 0.3);
+    }
+    
+    .format-button:hover:not(.active) {
+    border-color: var(--primary);
+    color: var(--primary);
+    }
+    
+    .record-button-container {
+    text-align: center;
+    margin: 30px 0;
+    display: flex; /* NEW */
+    justify-content: center; /* NEW */
+    align-items: center; /* NEW */
+    gap: 15px; /* NEW */
+    }
+    
+    .record-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 15px 30px;
+    border-radius: 50px;
+    border: none;
+    background-color: var(--primary);
+    color: white;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    box-shadow: 0 4px 12px rgba(67, 97, 238, 0.4);
+    }
+    
+    .record-button i {
+    margin-right: 10px;
+    font-size: 1.2rem;
+    }
+    
+    .record-button:hover {
+    background-color: var(--secondary);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(67, 97, 238, 0.5);
+    }
+    
+    .record-button.recording {
+    background-color: var(--danger);
+    animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+    0% {
+    box-shadow: 0 0 0 0 rgba(247, 37, 133, 0.7);
+    }
+    70% {
+    box-shadow: 0 0 0 10px rgba(247, 37, 133, 0);
+    }
+    100% {
+    box-shadow: 0 0 0 0 rgba(247, 37, 133, 0);
+    }
+    }
+    
+    .record-button:disabled {
+    background-color: var(--gray);
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+    }
+    
+    .timer {
+    display: inline-block;
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: var(--primary);
+    margin-left: 15px;
+    }
+    
+    /* Make status sticky */
+    .status-container {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background-color: white;
+    padding: 10px 0;
+    margin: -10px 0 20px 0;
+    border-bottom: 1px solid #e0e0e0;
+    }
+    
+    .status {
+    text-align: center;
+    padding: 15px;
+    border-radius: var(--border-radius);
+    background-color: #f8f9fa;
+    color: var(--gray);
+    font-weight: 500;
+    }
+    
+    .status.processing {
+    background-color: #fff3cd;
+    color: #856404;
+    }
+    
+    .status.success {
+    background-color: #d4edda;
+    color: #155724;
+    }
+    
+    .status.error {
+    background-color: #f8d7da;
+    color: #721c24;
+    }
+    
+    .result-container {
+    position: relative;
+    margin-bottom: 30px;
+    }
+    
+    .result-box {
+    min-height: 150px;
+    padding: 20px;
+    border: 1px solid #e0e0e0;
+    border-radius: var(--border-radius);
+    background-color: white;
+    white-space: pre-wrap;
+    overflow-y: auto;
+    max-height: 300px;
+    transition: var(--transition);
+    }
+    
+    .result-box:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.25);
+    }
+    
+    .copy-button {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background-color: white;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: var(--transition);
+    color: var(--gray);
+    z-index: 10;
+    }
+    
+    .copy-button:hover {
+    background-color: var(--primary);
+    color: white;
+    border-color: var(--primary);
+    }
+    
+    .copy-button:active {
+    transform: scale(0.95);
+    }
+    
+    .copy-button.copied {
+    background-color: var(--success);
+    color: white;
+    border-color: var(--success);
+    }
+    
+    .audio-container {
+    margin: 20px 0;
+    text-align: center;
+    }
+    
+    audio {
+    width: 100%;
+    border-radius: var(--border-radius);
+    }
+    
+    .action-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 30px;
+    flex-wrap: wrap; /* NEW */
+    }
+    
+    .action-button {
+    padding: 10px 20px;
+    border-radius: var(--border-radius);
+    border: none;
+    background-color: var(--light);
+    color: var(--dark);
+    font-weight: 500;
+    cursor: pointer;
+    transition: var(--transition);
+    display: flex;
+    align-items: center;
+    }
+    
+    .action-button i {
+    margin-right: 8px;
+    }
+    
+    .action-button.primary {
+    background-color: var(--primary);
+    color: white;
+    }
+    
+    .action-button.warning {
+    background-color: var(--warning);
+    color: white;
+    }
+    
+    .action-button.info {
+    background-color: var(--info);
+    color: white;
+    }
+
+    /* NEW */
+    .action-button.success {
+        background-color: var(--success-dark);
+        color: white;
+    }
+    
+    .action-button:hover {
+    opacity: 0.9;
+    transform: translateY(-2px);
+    }
+    
+    .action-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    }
+    
+    /* Make debug container sticky */
+    .debug-container {
+    position: sticky;
+    bottom: 0;
+    background-color: white;
+    margin-top: 40px;
+    border-top: 1px solid #e0e0e0;
+    padding-top: 20px;
+    z-index: 100;
+    }
+    
+    .debug-toggle {
+    background: none;
+    border: none;
+    color: var(--gray);
+    cursor: pointer;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    }
+    
+    .debug-toggle i {
+    margin-right: 5px;
+    transition: transform 0.3s;
+    }
+    
+    .debug-toggle.open i {
+    transform: rotate(90deg);
+    }
+    
+    .debug-content {
+    background-color: #f8f9fa;
+    border-radius: var(--border-radius);
+    padding: 15px;
+    font-family: monospace;
+    font-size: 0.9rem;
+    max-height: 200px;
+    overflow-y: auto;
+    margin-top: 10px;
+    display: none;
+    }
+    
+    .debug-content.open {
+    display: block;
+    }
+    
+    .logout-button {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    }
+    
+    @media (max-width: 768px) {
+    .container {
+    padding: 20px;
+    }
+    
+    .format-toggle {
+    flex-direction: column;
+    align-items: center;
+    }
+    
+    .format-button {
+    width: 100%;
+    max-width: 300px;
+    }
+    
+    .record-button-container {
+        flex-direction: column;
+    }
+    }
+    </style>
+</head>
+<body>
+    <div class="container">
+    <button id="logoutButton" class="action-button warning logout-button" style="display: none;">
+        <i class="fas fa-right-from-bracket"></i> Logout
+    </button>
+    <header>
+    <h1><i class="fas fa-microphone-alt"></i> Voice Transcription Tool</h1>
+    <p>Record, transcribe, and format your voice for different platforms</p>
+    </header>
+    
+    <div id="micAccessContainer" class="mic-access">
+    <i class="fas fa-microphone-slash fa-3x" style="color: var(--danger); margin-bottom: 15px;"></i>
+    <p>Microphone access is required to use this tool</p>
+    <button id="permissionButton" class="record-button">
+    <i class="fas fa-microphone"></i> Grant Microphone Access
+    </button>
+    </div>
+    
+    <div id="mainContent" style="display: none;">
+    <div class="format-toggle">
+    <button id="whatsappButton" class="format-button">
+    <i class="fab fa-whatsapp"></i> WhatsApp
+    </button>
+    <button id="emailButton" class="format-button">
+    <i class="fas fa-envelope"></i> Email
+    </button>
+    <button id="promptEnhancerButton" class="format-button">
+        <i class="fas fa-magic"></i> Prompt Enhancer
+    </button>
+    </div>
+    
+    <div class="model-toggle">
+    <button id="nanoModelButton" class="format-button active">
+    <i class="fas fa-bolt"></i> Nano Model
+    </button>
+    <button id="standardModelButton" class="format-button">
+    <i class="fas fa-brain"></i> Standard Model
+    </button>
+    </div>
+    
+    <div class="record-button-container">
+        <!-- NEW: Buttons will be dynamically shown/hidden -->
+        <button id="recordButton" class="record-button">
+            <i class="fas fa-microphone"></i> Start Recording
+        </button>
+        <button id="continueRecordButton" class="record-button" style="display: none;">
+            <i class="fas fa-play-circle"></i> Continue Recording
+        </button>
+        <span id="timer" class="timer" style="display: none;">00:00</span>
+    </div>
+    
+    <div class="status-container">
+        <div id="status" class="status">Ready to record</div>
+    </div>
+    
+    <div id="audioContainer" class="audio-container"></div>
+    
+    <h2><i class="fas fa-file-alt"></i> Transcription Result</h2>
+    <div class="result-container">
+    <div id="transcriptionResult" class="result-box" contenteditable="true">Your transcribed text will appear here...</div>
+    <button id="copyTranscriptionButton" class="copy-button" title="Copy to clipboard">
+    <i class="fas fa-copy"></i>
+    </button>
+    </div>
+    
+    <h2 id="formattedResultHeader"><i class="fab fa-whatsapp"></i> WhatsApp Format</h2>
+    <div class="result-container">
+    <div id="formattedResult" class="result-box" contenteditable="true">Your formatted text will appear here...</div>
+    <button id="copyFormattedButton" class="copy-button" disabled title="Copy to clipboard">
+    <i class="fas fa-copy"></i>
+    </button>
+    </div>
+    
+    <div class="action-buttons">
+        <button id="resubmitButton" class="action-button warning" disabled>
+            <i class="fas fa-redo-alt"></i> Resubmit Audio
+        </button>
+        <!-- NEW: "Resave" button -->
+        <button id="resaveButton" class="action-button success" disabled>
+            <i class="fas fa-save"></i> Resave Transcription & Audio
+        </button>
+        <button id="downloadButton" class="action-button info" disabled>
+            <i class="fas fa-download"></i> Download Audio
+        </button>
+        <button id="reformatButton" class="action-button primary" disabled>
+            <i class="fas fa-sync-alt"></i> Reformat Text
+        </button>
+    </div>
+    </div>
+    
+    <div class="debug-container">
+    <button id="debugToggle" class="debug-toggle">
+    <i class="fas fa-chevron-right"></i> Debug Information
+    </button>
+    <div id="debug" class="debug-content">Debug information will appear here...</div>
+    </div>
+    </div>
+    
+    <script type="module">
+    const DEV_SERVER_PORT = ':5173';
+    const DEFAULT_API_BASE_URL = window.location.origin.includes(DEV_SERVER_PORT)
+        ? 'http://localhost:4000'
+        : (window.location.origin.startsWith('http') ? window.location.origin : 'http://localhost:4000');
+    const API_BASE_URL = (window.APP_CONFIG && window.APP_CONFIG.API_BASE_URL) ? window.APP_CONFIG.API_BASE_URL : DEFAULT_API_BASE_URL;
+    const LOGIN_PAGE_URL = resolveUrl(window.APP_CONFIG && window.APP_CONFIG.LOGIN_PAGE_URL, '/index.html');
+    const INITIAL_TIMEOUT = 30000;
+    const MAX_RETRIES = 2;
+    const RETRY_MULTIPLIER = 5;
+    const TRANSCRIPTION_PLACEHOLDER = 'Your transcribed text will appear here...';
+    const FORMATTED_PLACEHOLDER = 'Your formatted text will appear here...';
+
+    const micAccessContainer = document.getElementById('micAccessContainer');
+    const mainContent = document.getElementById('mainContent');
+    const permissionButton = document.getElementById('permissionButton');
+    const recordButton = document.getElementById('recordButton');
+    const statusElement = document.getElementById('status');
+    const transcriptionResultElement = document.getElementById('transcriptionResult');
+    const formattedResultElement = document.getElementById('formattedResult');
+    const formattedResultHeader = document.getElementById('formattedResultHeader');
+    const timerElement = document.getElementById('timer');
+    const debugElement = document.getElementById('debug');
+    const copyTranscriptionButton = document.getElementById('copyTranscriptionButton');
+    const copyFormattedButton = document.getElementById('copyFormattedButton');
+    const resubmitButton = document.getElementById('resubmitButton');
+    const downloadButton = document.getElementById('downloadButton');
+    const reformatButton = document.getElementById('reformatButton');
+    const audioContainer = document.getElementById('audioContainer');
+    const whatsappButton = document.getElementById('whatsappButton');
+    const emailButton = document.getElementById('emailButton');
+    const promptEnhancerButton = document.getElementById('promptEnhancerButton');
+    const debugToggle = document.getElementById('debugToggle');
+    const continueRecordButton = document.getElementById('continueRecordButton');
+    const resaveButton = document.getElementById('resaveButton');
+    const nanoModelButton = document.getElementById('nanoModelButton');
+    const standardModelButton = document.getElementById('standardModelButton');
+    const logoutButton = document.getElementById('logoutButton');
+    
+    let selectedFormat = null;
+    let selectedModel = 'nano';
+    let mediaRecorder;
+    let audioChunks = [];
+    let startTime;
+    let timerInterval;
+    let stream;
+    let audioBlob;
+    let audioURL;
+    let transcribedText = '';
+    let isRecording = false;
+    let isFirstRecordingInSession = true; 
+    let lastSaveSuccessful = false;
+    let isAuthenticated = false;
+    let currentUserEmail = null;
+    let microphoneChecked = false;
+    let transcriptionListenersBound = false;
+
+    copyTranscriptionButton.disabled = true;
+    copyFormattedButton.disabled = true;
+    reformatButton.disabled = true;
+    resubmitButton.disabled = true;
+    resaveButton.disabled = true;
+    downloadButton.disabled = true;
+    statusElement.textContent = 'Checking authentication...';
+
+    permissionButton.addEventListener('click', requestMicrophoneAccess);
+    recordButton.addEventListener('click', toggleRecording);
+    copyTranscriptionButton.addEventListener('click', () => copyToClipboard(transcriptionResultElement, copyTranscriptionButton));
+    copyFormattedButton.addEventListener('click', () => copyToClipboard(formattedResultElement, copyFormattedButton));
+    resubmitButton.addEventListener('click', resubmitAudio);
+    downloadButton.addEventListener('click', downloadAudio);
+    reformatButton.addEventListener('click', reformatText);
+    whatsappButton.addEventListener('click', () => setFormat('whatsapp'));
+    emailButton.addEventListener('click', () => setFormat('email'));
+    promptEnhancerButton.addEventListener('click', () => setFormat('promptEnhancer'));
+    debugToggle.addEventListener('click', toggleDebug);
+    nanoModelButton.addEventListener('click', () => setModel('nano'));
+    standardModelButton.addEventListener('click', () => setModel('standard'));
+    continueRecordButton.addEventListener('click', startContinueRecording);
+    resaveButton.addEventListener('click', () => saveTranscriptionAndAudio({ silent: false }));
+    transcriptionResultElement.addEventListener('input', checkTranscriptionContent);
+    logoutButton.addEventListener('click', handleLogout);
+
+    initializeApp();
+
+    function initializeApp() {
+        log(`Page loaded. Using API base: ${API_BASE_URL}`);
+        updateStatus('Checking authentication...', 'processing');
+        verifySession();
+    }
+
+    function resolveUrl(value, defaultPath) {
+        if (value) return value;
+        if (defaultPath.startsWith('http')) return defaultPath;
+        return `${window.location.origin}${defaultPath}`;
+    }
+
+    function redirectToLogin(reason = 'unauthorized') {
+        const loginUrl = new URL(LOGIN_PAGE_URL, window.location.origin);
+        if (reason) loginUrl.searchParams.set('reason', reason);
+        loginUrl.searchParams.set('next', window.location.href);
+        window.location.replace(loginUrl.toString());
+    }
+
+    function updateStatus(message, variant = 'neutral') {
+        statusElement.textContent = message;
+        statusElement.className = 'status';
+        if (variant === 'processing') {
+            statusElement.classList.add('processing');
+        } else if (variant === 'success') {
+            statusElement.classList.add('success');
+        } else if (variant === 'error') {
+            statusElement.classList.add('error');
+        }
+    }
+
+    async function verifySession() {
+        try {
+            const response = await fetchWithRetries('/auth/me', { method: 'GET' }, 0, 10000);
+            if (response.ok) {
+                const user = await response.json();
+                handleAuthenticated(user);
+                return;
+            }
+            if (response.status === 401) {
+                redirectToLogin('unauthorized');
+                return;
+            }
+            throw new Error(`Unexpected auth status: ${response.status}`);
+        } catch (error) {
+            log('Session verification failed: ' + error.message);
+            redirectToLogin('session-error');
+        }
+    }
+
+    function handleAuthenticated(user) {
+        isAuthenticated = true;
+        currentUserEmail = user.email;
+        logoutButton.style.display = 'inline-flex';
+        updateStatus('Authenticated. Ready to request microphone access.', 'success');
+        if (!microphoneChecked) {
+            microphoneChecked = true;
+            checkMicrophonePermission();
+        }
+    }
+
+    async function handleLogout() {
+        try {
+            await fetchWithRetries('/auth/logout', { method: 'POST' }, 0, 10000);
+        } catch (error) {
+            log('Logout request encountered an issue: ' + error.message);
+        } finally {
+            redirectToLogin('signed-out');
+        }
+    }
+
+    function ensureAuthenticated() {
+        if (isAuthenticated) return true;
+        updateStatus('Authentication required. Redirecting to sign in...', 'error');
+        redirectToLogin('reauth');
+        return false;
+    }
+
+    function toggleDebug() {
+        debugElement.classList.toggle('open');
+        debugToggle.classList.toggle('open');
+    }
+    
+    function setFormat(format) {
+        if (selectedFormat === format) {
+            selectedFormat = null;
+            whatsappButton.classList.remove('active');
+            emailButton.classList.remove('active');
+            promptEnhancerButton.classList.remove('active');
+            formattedResultHeader.innerHTML = '<i class="fas fa-file-alt"></i> Transcription Only';
+            formattedResultElement.textContent = 'No formatting will be applied (transcription only)';
+            copyFormattedButton.disabled = true;
+            return;
+        }
+
+        selectedFormat = format;
+        whatsappButton.classList.remove('active');
+        emailButton.classList.remove('active');
+        promptEnhancerButton.classList.remove('active');
+
+        if (format === 'whatsapp') {
+            whatsappButton.classList.add('active');
+            formattedResultHeader.innerHTML = '<i class="fab fa-whatsapp"></i> WhatsApp Format';
+        } else if (format === 'email') {
+            emailButton.classList.add('active');
+            formattedResultHeader.innerHTML = '<i class="fas fa-envelope"></i> Email Format';
+        } else if (format === 'promptEnhancer') {
+            promptEnhancerButton.classList.add('active');
+            formattedResultHeader.innerHTML = '<i class="fas fa-magic"></i> Prompt Enhancer';
+        }
+
+        if (transcribedText && !['No text detected', TRANSCRIPTION_PLACEHOLDER].includes(transcribedText)) {
+            reformatText();
+        }
+    }
+
+    function setModel(model) {
+        selectedModel = model;
+        if (model === 'nano') {
+            nanoModelButton.classList.add('active');
+            standardModelButton.classList.remove('active');
+        } else {
+            nanoModelButton.classList.remove('active');
+            standardModelButton.classList.add('active');
+        }
+        log(`Transcription model set to: ${model}`);
+    }
+    
+    async function checkMicrophonePermission() {
+        if (!isAuthenticated || !navigator.permissions) {
+            return;
+        }
+        try {
+            log('Checking Microphone Permission');
+            const permissionStatus = await navigator.permissions.query({ name: 'microphone' });
+            if (permissionStatus.state === 'granted') {
+                showMainContent();
+                log('Microphone permission already granted');
+            }
+            permissionStatus.addEventListener('change', (event) => {
+                if (event.target.state === 'granted') showMainContent();
+            });
+        } catch (error) {
+            log(`Error checking microphone permission: ${error.message}`);
+        }
+    }
+    
+    function showMainContent() {
+        micAccessContainer.style.display = 'none';
+        mainContent.style.display = 'block';
+        updateStatus('Ready to record', 'success');
+        formattedResultHeader.innerHTML = '<i class="fas fa-file-alt"></i> Transcription Only';
+        formattedResultElement.textContent = 'No formatting will be applied (transcription only)';
+
+        if (!transcriptionListenersBound) {
+        transcriptionResultElement.addEventListener('focus', function() {
+                if (this.textContent === TRANSCRIPTION_PLACEHOLDER) this.textContent = '';
+        });
+        transcriptionResultElement.addEventListener('blur', function() {
+            if (this.textContent.trim() === '') {
+                    this.textContent = TRANSCRIPTION_PLACEHOLDER;
+                transcribedText = '';
+                reformatButton.disabled = true;
+                copyTranscriptionButton.disabled = true;
+            }
+        });
+            transcriptionListenersBound = true;
+        }
+        checkTranscriptionContent();
+    }
+
+    async function requestMicrophoneAccess() {
+        if (!ensureAuthenticated()) return;
+        try {
+            log('Requesting microphone access...');
+            updateStatus('Requesting microphone access...', 'processing');
+            const permission = await navigator.mediaDevices.getUserMedia({ audio: true });
+            permission.getTracks().forEach(track => track.stop());
+            log('Microphone access granted!');
+            showMainContent();
+        } catch (error) {
+            log(`Error accessing microphone: ${error.message}`);
+            updateStatus(`Error: ${error.message}. Please check your browser permissions.`, 'error');
+        }
+    }
+    
+    function updateTimer() {
+        const elapsedTime = new Date(Date.now() - startTime);
+        const minutes = elapsedTime.getUTCMinutes().toString().padStart(2, '0');
+        const seconds = elapsedTime.getUTCSeconds().toString().padStart(2, '0');
+        timerElement.textContent = `${minutes}:${seconds}`;
+    }
+
+    function toggleRecording() {
+        if (!ensureAuthenticated()) return;
+        if (!isRecording) {
+            startNewRecording();
+        } else {
+            stopRecording();
+        }
+    }
+    
+    function startNewRecording() {
+        log('Starting a new recording session.');
+        isFirstRecordingInSession = true;
+        transcriptionResultElement.textContent = TRANSCRIPTION_PLACEHOLDER;
+        formattedResultElement.textContent = FORMATTED_PLACEHOLDER;
+        formattedResultHeader.innerHTML = '<i class="fas fa-file-alt"></i> Transcription Only';
+        audioContainer.innerHTML = '';
+        transcribedText = '';
+        audioBlob = null;
+        audioURL = null;
+        lastSaveSuccessful = false;
+        resubmitButton.disabled = true;
+        resaveButton.disabled = true;
+        copyFormattedButton.disabled = true;
+        copyTranscriptionButton.disabled = true;
+        reformatButton.disabled = true;
+        startRecording();
+    }
+    
+    function startContinueRecording() {
+        if (!ensureAuthenticated()) return;
+        log('Continuing recording session.');
+        isFirstRecordingInSession = false;
+        startRecording();
+    }
+    
+    async function startRecording() {
+        try {
+            log('Starting recording...');
+            updateStatus('Recording... Speak now', 'processing');
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            
+            recordButton.innerHTML = '<i class="fas fa-stop"></i> Stop Recording';
+            recordButton.classList.add('recording');
+            recordButton.style.display = 'inline-flex';
+            continueRecordButton.style.display = 'none';
+
+            audioChunks = [];
+            if (isFirstRecordingInSession) {
+                transcriptionResultElement.textContent = 'Recording in progress...';
+                formattedResultElement.textContent = 'Waiting for transcription...';
+            }
+            
+            copyTranscriptionButton.disabled = true;
+            copyFormattedButton.disabled = true;
+            resubmitButton.disabled = true;
+            resaveButton.disabled = true;
+            downloadButton.disabled = true;
+            reformatButton.disabled = true;
+
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.addEventListener('dataavailable', event => {
+                log(`Received audio chunk: ${Math.round(event.data.size / 1024)} KB`);
+                audioChunks.push(event.data);
+            });
+            mediaRecorder.addEventListener('stop', async () => {
+                try {
+                    audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    log(`Recording complete. Total size: ${Math.round(audioBlob.size / 1024)} KB`);
+
+                    audioURL = URL.createObjectURL(audioBlob);
+                    createAudioElement(audioURL);
+
+                    downloadButton.disabled = false;
+                    resubmitButton.disabled = false;
+
+                    await transcribeAudio(audioBlob);
+                } catch (error) {
+                    log(`Error processing recording: ${error.message}`);
+                    updateStatus('Error: ' + error.message, 'error');
+                    resubmitButton.disabled = false;
+                }
+            });
+            
+            mediaRecorder.start();
+            log('MediaRecorder started');
+            
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+            updateTimer();
+            timerElement.style.display = 'inline-block';
+            isRecording = true;
+        } catch (error) {
+            log(`Error starting recording: ${error.message}`);
+            updateStatus('Error: ' + error.message, 'error');
+        }
+    }
+    
+    function stopRecording() {
+        try {
+            log('Stopping recording...');
+            if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+            mediaRecorder.stop();
+            log('MediaRecorder stopped');
+            
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            clearInterval(timerInterval);
+            timerElement.style.display = 'none';
+            isRecording = false;
+
+            recordButton.innerHTML = '<i class="fas fa-microphone"></i> Start New Recording';
+            recordButton.classList.remove('recording');
+            continueRecordButton.style.display = 'inline-flex';
+
+            updateStatus('Processing audio...', 'processing');
+        } catch (error) {
+            log(`Error stopping recording: ${error.message}`);
+            updateStatus('Error: ' + error.message, 'error');
+        }
+    }
+    
+    function createAudioElement(url) {
+        audioContainer.innerHTML = '';
+        const audio = document.createElement('audio');
+        audio.src = url;
+        audio.controls = true;
+        audioContainer.appendChild(audio);
+    }
+    
+    async function transcribeAudio(blobToTranscribe) {
+        if (!ensureAuthenticated()) return;
+        try {
+            log('Sending audio to backend...');
+            updateStatus('Submitting audio for secure transcription...', 'processing');
+
+            const formData = new FormData();
+            formData.append('audioFile', blobToTranscribe, `recording_${new Date().toISOString().replace(/[:.]/g, '-')}.webm`);
+            formData.append('model', selectedModel);
+
+            const response = await fetchWithRetries('/api/transcriptions', {
+                method: 'POST',
+                body: formData
+            }, 0, INITIAL_TIMEOUT);
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.error || 'Transcription request failed');
+            }
+
+            const newText = result.text || 'No text detected';
+                    if (isFirstRecordingInSession) {
+                        transcribedText = newText;
+                    } else {
+                const existingText = transcriptionResultElement.textContent.replace('Recording in progress...', '').trim();
+                transcribedText = (existingText ? `${existingText}\n\n` : '') + newText;
+                    }
+                    
+            transcriptionResultElement.textContent = transcribedText;
+                    copyTranscriptionButton.disabled = false;
+                    resubmitButton.disabled = false;
+                    reformatButton.disabled = false;
+            updateStatus('Transcription complete!', 'success');
+
+            await saveTranscriptionAndAudio({ silent: true });
+
+            if (selectedFormat) {
+                await reformatText();
+                }
+            } catch (error) {
+            log(`Transcription error: ${error.message}`);
+            updateStatus('Transcription error: ' + error.message, 'error');
+                resubmitButton.disabled = false;
+            resaveButton.disabled = !audioBlob;
+        }
+    }
+
+    async function saveTranscriptionAndAudio({ silent = false } = {}) {
+        if (!ensureAuthenticated()) return;
+        if (!audioBlob || !transcribedText.trim()) {
+            log('Cannot save: Missing audio blob or transcription text.');
+            return;
+        }
+        
+        log('Attempting to save transcription and audio file...');
+        if (!silent) {
+            updateStatus('Saving transcription and audio...', 'processing');
+        }
+        resaveButton.disabled = true;
+
+        try {
+            const formData = new FormData();
+            formData.append('transcription', transcribedText);
+            formData.append('model', selectedModel);
+            formData.append('audioFile', audioBlob, `recording_${new Date().toISOString().replace(/[:.]/g, '-')}.webm`);
+
+            const response = await fetchWithRetries('/api/save', {
+                method: 'POST',
+                body: formData
+            }, 0, INITIAL_TIMEOUT);
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.error || 'Save failed');
+            }
+
+            log(`Save successful: ${JSON.stringify(result)}`);
+            if (!silent) {
+                updateStatus('Transcription and audio saved successfully!', 'success');
+            }
+            lastSaveSuccessful = true;
+            resaveButton.disabled = true;
+        } catch (error) {
+            log(`Save error: ${error.message}`);
+            if (!silent) {
+                updateStatus('Save error: ' + error.message, 'error');
+            }
+            lastSaveSuccessful = false;
+            resaveButton.disabled = false;
+        }
+    }
+    
+    async function reformatText() {
+        if (!ensureAuthenticated()) return;
+        transcribedText = transcriptionResultElement.textContent.trim();
+        if (!transcribedText || ['No text detected', TRANSCRIPTION_PLACEHOLDER, 'Recording in progress...'].includes(transcribedText)) {
+            updateStatus('No transcription available to format', 'error');
+            return;
+        }
+        if (!selectedFormat) {
+            updateStatus('Transcription complete (no formatting applied)', 'success');
+            formattedResultElement.textContent = 'No formatting applied (transcription only)';
+            copyFormattedButton.disabled = true;
+            return;
+        }
+        try {
+            log(`Formatting text for ${selectedFormat}...`);
+            updateStatus(`Formatting for ${selectedFormat}...`, 'processing');
+
+            const response = await fetchWithRetries('/api/format', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ format: selectedFormat, transcription: transcribedText })
+            }, MAX_RETRIES, INITIAL_TIMEOUT);
+
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.error || 'Formatting request failed');
+            }
+
+            const formattedText = result.formattedText || 'Could not find formatted text in response';
+            const formattedKind = result.formattedKind || 'text';
+
+            if (formattedKind === 'html') {
+                formattedResultElement.innerHTML = formattedText;
+            } else {
+                formattedResultElement.textContent = formattedText;
+            }
+
+            copyFormattedButton.disabled = false;
+            updateStatus(`Formatting for ${selectedFormat} complete!`, 'success');
+        } catch (error) {
+            log(`Formatting error: ${error.message}`);
+            formattedResultElement.textContent = `Error formatting for ${selectedFormat}: ${error.message}`;
+            updateStatus('Formatting error: ' + error.message, 'error');
+            copyFormattedButton.disabled = true;
+        }
+    }
+    
+    async function copyToClipboard(element, button) {
+        try {
+            let content;
+            if (element === formattedResultElement && selectedFormat && element.innerHTML.includes('<')) {
+                content = element.innerHTML;
+            } else {
+                content = element.textContent;
+            }
+            await navigator.clipboard.writeText(content);
+            log('Content copied to clipboard');
+            button.classList.add('copied');
+            button.innerHTML = '<i class="fas fa-check"></i>';
+            setTimeout(() => {
+                button.classList.remove('copied');
+                button.innerHTML = '<i class="fas fa-copy"></i>';
+            }, 2000);
+            updateStatus('Copied to clipboard!', 'success');
+        } catch (error) {
+            log(`Copy to clipboard error: ${error.message}`);
+            updateStatus('Failed to copy: ' + error.message, 'error');
+        }
+    }
+    
+    async function resubmitAudio() {
+        if (!audioBlob) {
+            updateStatus('No audio available to resubmit', 'error');
+            return;
+        }
+        if (!ensureAuthenticated()) return;
+
+            log('Resubmitting audio for transcription...');
+        updateStatus('Resubmitting audio...', 'processing');
+            resubmitButton.disabled = true;
+        resaveButton.disabled = true;
+            copyTranscriptionButton.disabled = true;
+            copyFormattedButton.disabled = true;
+            reformatButton.disabled = true;
+            isFirstRecordingInSession = true;
+            
+            try {
+                await transcribeAudio(audioBlob);
+            } catch (error) {
+                log(`Resubmission error: ${error.message}`);
+            updateStatus('Resubmission error: ' + error.message, 'error');
+        } finally {
+                resubmitButton.disabled = false;
+        }
+    }
+    
+    function downloadAudio() {
+        if (audioBlob) {
+            log('Downloading audio file...');
+            const a = document.createElement('a');
+            a.href = audioURL;
+            a.download = `recording_${new Date().toISOString().replace(/[:.]/g, '-')}.webm`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            log('Download initiated');
+            updateStatus('Audio download started', 'success');
+        } else {
+            log('No audio available to download');
+            updateStatus('No audio available to download', 'error');
+        }
+    }
+
+    function checkTranscriptionContent() {
+        const content = transcriptionResultElement.textContent.trim();
+        if (content && content !== TRANSCRIPTION_PLACEHOLDER) {
+            transcribedText = content;
+            reformatButton.disabled = false;
+            copyTranscriptionButton.disabled = false;
+        } else {
+            reformatButton.disabled = true;
+            copyTranscriptionButton.disabled = true;
+            transcribedText = '';
+        }
+    }
+
+    function log(message) {
+        const timestamp = new Date().toLocaleTimeString();
+        debugElement.innerHTML += `[${timestamp}] ${message}<br>`;
+        debugElement.scrollTop = debugElement.scrollHeight;
+        console.log(`[${timestamp}] ${message}`);
+    }
+
+    async function fetchWithRetries(pathOrUrl, options = {}, retries = MAX_RETRIES, timeout = INITIAL_TIMEOUT) {
+        const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${API_BASE_URL}${pathOrUrl}`;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+        const fetchOptions = {
+            ...options,
+            signal: controller.signal,
+            credentials: options.credentials || 'include'
+        };
+
+        if (options.headers) {
+            fetchOptions.headers = options.headers instanceof Headers ? options.headers : new Headers(options.headers);
+        }
+
+        try {
+            log(`Attempting fetch: ${url} (timeout ${timeout / 1000}s, retries left: ${retries})`);
+            const response = await fetch(url, fetchOptions);
+            clearTimeout(timeoutId);
+            return response;
+        } catch (error) {
+            clearTimeout(timeoutId);
+            if (error.name === 'AbortError' && retries > 0) {
+                log('Request timed out. Retrying...');
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                return fetchWithRetries(pathOrUrl, options, retries - 1, timeout * RETRY_MULTIPLIER);
+            }
+            throw error;
+        }
+    }
+    </script>
+</body>
+</html>

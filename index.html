@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Sign In • Voice Transcription Tool</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3f37c9;
+            --success: #4cc9f0;
+            --danger: #f72585;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --gray: #6c757d;
+            --border-radius: 14px;
+            --box-shadow: 0 12px 30px rgba(15, 23, 42, 0.15);
+            --transition: all 0.3s ease;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at top, #e9eeff, #f8f9fc 55%);
+            color: var(--dark);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 30px 15px;
+        }
+        .login-container {
+            max-width: 480px;
+            width: 100%;
+        }
+        .login-card {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 40px 36px;
+            box-shadow: var(--box-shadow);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .login-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(67, 97, 238, 0.08), rgba(76, 201, 240, 0.08));
+            pointer-events: none;
+        }
+        .login-card h1 {
+            margin: 0 0 10px;
+            font-size: 1.85rem;
+            color: var(--primary);
+        }
+        .subtitle {
+            margin: 0 auto 25px;
+            color: var(--gray);
+            max-width: 320px;
+            line-height: 1.4;
+        }
+        .status {
+            background: #f1f4ff;
+            border-radius: 10px;
+            padding: 12px 16px;
+            color: var(--secondary);
+            font-weight: 500;
+            margin-bottom: 20px;
+        }
+        .google-button {
+            border: none;
+            border-radius: 999px;
+            padding: 14px 28px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: white;
+            background: linear-gradient(135deg, #ea4335, #4285f4);
+            cursor: pointer;
+            width: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: var(--transition);
+            box-shadow: 0 10px 20px rgba(66, 133, 244, 0.3);
+        }
+        .google-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .google-button:not(:disabled):hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 24px rgba(66, 133, 244, 0.35);
+        }
+        .hint {
+            margin-top: 18px;
+            color: var(--gray);
+            font-size: 0.95rem;
+        }
+        .hint strong {
+            color: var(--primary);
+        }
+        .footer-note {
+            margin-top: 35px;
+            font-size: 0.85rem;
+            color: var(--gray);
+        }
+        @media (max-width: 480px) {
+            .login-card {
+                padding: 32px 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-card">
+            <h1><i class="fas fa-microphone"></i> Voice Transcription</h1>
+            <p class="subtitle">Use your <strong>@draas.com</strong> Google Workspace account to continue.</p>
+            <div id="status" class="status">Checking your session...</div>
+            <button id="googleButton" class="google-button" disabled>
+                <i class="fab fa-google"></i>
+                Continue with Google
+            </button>
+            <p id="reasonMessage" class="hint"></p>
+            <div class="footer-note">Access restricted to Draas team members.</div>
+        </div>
+    </div>
+
+    <script type="module">
+        const DEV_SERVER_PORT = ':5173';
+        const DEFAULT_API_BASE_URL = window.location.origin.includes(DEV_SERVER_PORT)
+            ? 'http://localhost:4000'
+            : (window.location.origin.startsWith('http') ? window.location.origin : 'http://localhost:4000');
+        const API_BASE_URL = window.APP_CONFIG?.API_BASE_URL || DEFAULT_API_BASE_URL;
+        const APP_PAGE_URL = resolveUrl(window.APP_CONFIG?.APP_PAGE_URL, '/transcribe.html');
+
+        const REDIRECT_FLAG_KEY = 'transcribe_google_redirect';
+
+        const statusElement = document.getElementById('status');
+        const googleButton = document.getElementById('googleButton');
+        const reasonMessage = document.getElementById('reasonMessage');
+
+        const params = new URLSearchParams(window.location.search);
+        const reason = params.get('reason');
+        const error = params.get('error');
+        const nextParam = params.get('next');
+        const nextUrl = sanitizeNextUrl(nextParam) || APP_PAGE_URL;
+
+        const reasonCopy = {
+            unauthorized: 'Please sign in to continue.',
+            'session-error': 'We could not verify your session. Please sign in again.',
+            'signed-out': 'You have been signed out. Sign in again to continue.',
+            'reauth': 'For security, we need to confirm it is you again.',
+            'invalid-domain': 'Please use your company Google account (draas.com).',
+            'missing-email': 'Your Google account did not provide an email address.',
+            oauth_failed: 'Google sign-in failed. Please try again.',
+        };
+
+        if (reason && reasonCopy[reason]) {
+            reasonMessage.textContent = reasonCopy[reason];
+        } else if (error) {
+            reasonMessage.innerHTML = `<span class="error-text">${reasonCopy[error] || 'Sign-in failed. Please try again.'}</span>`;
+        } else {
+            reasonMessage.textContent = '';
+        }
+
+        googleButton.addEventListener('click', () => {
+            sessionStorage.setItem(REDIRECT_FLAG_KEY, '1');
+            googleButton.disabled = true;
+            statusElement.textContent = 'Redirecting to Google...';
+            const authUrl = new URL(`${API_BASE_URL}/auth/google`);
+            authUrl.searchParams.set('next', nextUrl);
+            window.location.href = authUrl.toString();
+        });
+
+        restoreButtonStateAfterRedirect();
+        checkExistingSession();
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) {
+                restoreButtonStateAfterRedirect();
+            }
+        });
+
+        async function checkExistingSession() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/me`, {
+                    method: 'GET',
+                    credentials: 'include',
+                });
+                if (response.ok) {
+                    statusElement.textContent = 'Welcome back! Redirecting you to the workspace...';
+                    window.location.replace(nextUrl);
+                    return;
+                }
+            } catch (err) {
+                console.warn('Session check failed', err);
+            }
+            statusElement.textContent = 'Sign in with Google to access the tool.';
+            googleButton.disabled = false;
+        }
+
+        function resolveUrl(value, fallbackPath) {
+            if (value) return value;
+            if (fallbackPath.startsWith('http')) return fallbackPath;
+            const origin = window.location.origin.replace(/\/$/, '');
+            return `${origin}${fallbackPath.startsWith('/') ? fallbackPath : `/${fallbackPath}`}`;
+        }
+
+        function restoreButtonStateAfterRedirect() {
+            if (sessionStorage.getItem(REDIRECT_FLAG_KEY)) {
+                sessionStorage.removeItem(REDIRECT_FLAG_KEY);
+                googleButton.disabled = false;
+                statusElement.textContent = 'Sign in with Google to access the tool.';
+            }
+        }
+
+        function sanitizeNextUrl(candidate) {
+            if (!candidate) return null;
+            try {
+                const resolved = new URL(candidate, APP_PAGE_URL);
+                const allowedOrigin = new URL(APP_PAGE_URL).origin;
+                if (resolved.origin === allowedOrigin) {
+                    return resolved.toString();
+                }
+                return null;
+            } catch (err) {
+                return null;
+            }
+        }
+    </script>
+</body>
+</html>
+
